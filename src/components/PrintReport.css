@@ -860,7 +860,7 @@
 /* ==================== PRINT MEDIA RULES ==================== */
 @page {
   size: A4 portrait;
-  margin: 9mm 11mm;
+  margin: 6mm 8mm;
 }
 
 @media print {
@@ -872,6 +872,7 @@
   .results-screen {
     background: #ffffff !important;
     color: #0f172a !important;
+    width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
@@ -881,7 +882,9 @@
     max-width: 100% !important;
   }
 
-  /* Hide interactive dashboard UI and preview chrome when printing */
+  /* Hide all non-report UI (navbar, background, dashboard panels, modals) */
+  .app-shell > :not(.app-main),
+  .results-screen > :not(.print-report),
   .navbar-wrapper,
   .cosmic-bg,
   .results-header,
@@ -889,6 +892,7 @@
   .results-kpi-row,
   .results-charts-grid,
   .results-bottom-grid,
+  .results-overhead-panel,
   .insights-modal-backdrop,
   .pdf-preview-backdrop {
     display: none !important;
