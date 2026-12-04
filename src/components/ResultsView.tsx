@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  buildOverheadInsight,
   computeAmdahlSpeedup,
   computeEfficiency,
   computeKarpFlatt,
   computeMedianAndIqr,
+  computeRunOverheadBreakdown,
   computeSpeedup,
+  pickClosestToMedianRun,
 } from '../engine/metrics';
 import { runScheduled } from '../engine/runWorkload';
 import { SCHEDULERS } from '../engine/schedulers';
@@ -17,6 +20,7 @@ import type {
 import { calibrateUnitCosts, generateWorkload } from '../engine/workload';
 import { useSystemStore } from '../store/useSystemStore';
 import { BoltIcon, CpuBrandIcon, NavResultsIcon } from './Icons';
+import { PrintReport } from './PrintReport';
 import './ResultsView.css';
 
 const ALGO_COLORS: Record<SchedulerId, { dot: string; gradient: string; glow: string; short: string }> = {
@@ -112,6 +116,7 @@ export const ResultsView: React.FC = () => {
   const setMsPerUnit = useSystemStore((s) => s.setMsPerUnit);
 
   const [insightsOpen, setInsightsOpen] = useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [hoveredScalingIdx, setHoveredScalingIdx] = useState<number | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -177,6 +182,7 @@ export const ResultsView: React.FC = () => {
       for (let idx = 0; idx < workerPoints.length; idx++) {
         const w = workerPoints[idx];
         const times: number[] = [];
+        const repRuns: RunResult[] = [];
         for (let r = 0; r < reps; r++) {
           if (ac.signal.aborted) return;
           const now = performance.now();
@@ -195,6 +201,7 @@ export const ResultsView: React.FC = () => {
           });
           if (ac.signal.aborted) return;
           times.push(res.makespanMs);
+          repRuns.push(res);
         }
 
         const { median, iqr } = computeMedianAndIqr(times);
@@ -203,6 +210,8 @@ export const ResultsView: React.FC = () => {
         }
         const speedup = w === 1 ? 1 : computeSpeedup(measuredSeqMs, median);
         const efficiency = w === 1 ? 1 : computeEfficiency(speedup, w);
+        const repRun = pickClosestToMedianRun(repRuns, median);
+        const overheadShare = repRun ? computeRunOverheadBreakdown(repRun).overheadShare : 0;
 
         scalingPoints.push({
           workers: w,
@@ -210,6 +219,7 @@ export const ResultsView: React.FC = () => {
           iqrMs: iqr,
           speedup,
           efficiency,
+          overheadShare,
         });
       }
 
@@ -245,6 +255,8 @@ export const ResultsView: React.FC = () => {
         const { median, iqr } = computeMedianAndIqr(list.map((x) => x.makespanMs));
         const speedup = computeSpeedup(measuredSeqMs, median);
         const efficiency = computeEfficiency(speedup, workersTarget);
+        const repRun = pickClosestToMedianRun(list, median);
+        const breakdown = repRun ? computeRunOverheadBreakdown(repRun) : null;
         return {
           id: sched.id,
           name: sched.name,
@@ -252,7 +264,13 @@ export const ResultsView: React.FC = () => {
           iqrMs: iqr,
           speedup,
           efficiency,
-          checksum: list[0]?.checksum ?? 0,
+          checksum: repRun?.checksum ?? list[0]?.checksum ?? 0,
+          usefulComputePct: breakdown?.usefulComputePct,
+          idleImbalancePct: breakdown?.idleImbalancePct,
+          messagingSchedulingPct: breakdown?.messagingSchedulingPct,
+          avgDispatchLatencyMs: repRun?.avgDispatchLatencyMs,
+          avgReturnLatencyMs: repRun?.avgReturnLatencyMs,
+          schedulerDecisionMs: repRun?.schedulerDecisionMs,
         };
       });
 
@@ -334,6 +352,21 @@ export const ResultsView: React.FC = () => {
 
   const isRunning = benchmark.status === 'running';
   const hasData = benchmark.status === 'done' && benchmark.algorithms.length > 0;
+  const hasOverheadData =
+    hasData &&
+    benchmark.algorithms.every(
+      (a) =>
+        typeof a.usefulComputePct === 'number' &&
+        typeof a.idleImbalancePct === 'number' &&
+        typeof a.messagingSchedulingPct === 'number'
+    ) &&
+    benchmark.scaling.length > 0 &&
+    benchmark.scaling.every((s) => typeof s.overheadShare === 'number');
+
+  const overheadInsight = useMemo(
+    () => (hasOverheadData ? buildOverheadInsight(benchmark.scaling, benchmark.algorithms) : null),
+    [benchmark.algorithms, benchmark.scaling, hasOverheadData]
+  );
 
   const handleExportCsv = () => {
     const lines: string[] = [];
@@ -355,7 +388,23 @@ export const ResultsView: React.FC = () => {
 
     if (benchmark.algorithms.length > 0) {
       lines.push('Algorithm Comparison');
-      lines.push(['Algorithm', 'Workers', 'Tasks', 'Sequential Baseline (ms)', 'Parallel Median (ms)', 'IQR (ms)', 'Speedup', 'Efficiency (%)', 'Checksum'].map(csvCell).join(','));
+      lines.push([
+        'Algorithm',
+        'Workers',
+        'Tasks',
+        'Sequential Baseline (ms)',
+        'Parallel Median (ms)',
+        'IQR (ms)',
+        'Speedup',
+        'Efficiency (%)',
+        'Useful Compute (%)',
+        'Idle/Imbalance (%)',
+        'Messaging+Scheduling (%)',
+        'Avg Dispatch Latency (ms)',
+        'Avg Return Latency (ms)',
+        'Scheduler Decision (ms)',
+        'Checksum',
+      ].map(csvCell).join(','));
       for (const a of benchmark.algorithms) {
         lines.push([
           a.name,
@@ -366,6 +415,12 @@ export const ResultsView: React.FC = () => {
           a.iqrMs.toFixed(2),
           `${a.speedup.toFixed(3)}x`,
           `${(a.efficiency * 100).toFixed(1)}%`,
+          typeof a.usefulComputePct === 'number' ? `${a.usefulComputePct.toFixed(1)}%` : '',
+          typeof a.idleImbalancePct === 'number' ? `${a.idleImbalancePct.toFixed(1)}%` : '',
+          typeof a.messagingSchedulingPct === 'number' ? `${a.messagingSchedulingPct.toFixed(1)}%` : '',
+          typeof a.avgDispatchLatencyMs === 'number' ? a.avgDispatchLatencyMs.toFixed(3) : '',
+          typeof a.avgReturnLatencyMs === 'number' ? a.avgReturnLatencyMs.toFixed(3) : '',
+          typeof a.schedulerDecisionMs === 'number' ? a.schedulerDecisionMs.toFixed(3) : '',
           `0x${a.checksum.toString(16)}`,
         ].map(csvCell).join(','));
       }
@@ -374,7 +429,7 @@ export const ResultsView: React.FC = () => {
 
     if (benchmark.scaling.length > 0) {
       lines.push('Worker Scaling Sweep');
-      lines.push(['Workers', 'Median (ms)', 'IQR (ms)', 'Speedup', 'Efficiency (%)'].map(csvCell).join(','));
+      lines.push(['Workers', 'Median (ms)', 'IQR (ms)', 'Speedup', 'Efficiency (%)', 'Overhead Share (%)'].map(csvCell).join(','));
       for (const s of benchmark.scaling) {
         lines.push([
           s.workers,
@@ -382,7 +437,11 @@ export const ResultsView: React.FC = () => {
           s.iqrMs.toFixed(2),
           `${s.speedup.toFixed(3)}x`,
           `${(s.efficiency * 100).toFixed(1)}%`,
+          typeof s.overheadShare === 'number' ? `${(s.overheadShare * 100).toFixed(1)}%` : '',
         ].map(csvCell).join(','));
+      }
+      if (overheadInsight) {
+        lines.push(['Overhead Insight', overheadInsight].map(csvCell).join(','));
       }
       lines.push('');
     }
@@ -520,6 +579,51 @@ export const ResultsView: React.FC = () => {
     const maxSp = Math.max(1, ...items.map((h) => h.speedup));
     return items.map((h) => Math.max(8, Math.round((h.speedup / maxSp) * 34)));
   }, [benchmark.history]);
+
+  // Overhead Share vs Worker Count SVG chart (viewBox 260 x 135)
+  const overheadCurveChart = useMemo(() => {
+    if (!hasOverheadData) return null;
+    const pts = [...benchmark.scaling].sort((a, b) => a.workers - b.workers);
+    const minX = 36;
+    const maxX = 242;
+    const minY = 18;
+    const maxY = 104;
+    const maxW = Math.max(2, pts[pts.length - 1].workers);
+    const maxPct = Math.max(20, ...pts.map((p) => (p.overheadShare ?? 0) * 100));
+    const ceilPct = Math.min(100, Math.max(20, Math.ceil((maxPct * 1.18) / 10) * 10));
+
+    const toX = (w: number) =>
+      pts.length === 1
+        ? minX
+        : minX + ((w - 1) / Math.max(1, maxW - 1)) * (maxX - minX);
+    const toY = (pct: number) =>
+      maxY - (Math.min(ceilPct, Math.max(0, pct)) / ceilPct) * (maxY - minY);
+
+    const coords = pts.map((p) => {
+      const pct = (p.overheadShare ?? 0) * 100;
+      return {
+        workers: p.workers,
+        pct,
+        x: toX(p.workers),
+        y: toY(pct),
+      };
+    });
+
+    const linePath = coords
+      .map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+      .join(' ');
+    const areaPath =
+      coords.length > 1
+        ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)} ${maxY} L${coords[0].x.toFixed(1)} ${maxY} Z`
+        : '';
+
+    const yTicks = [1, 0.75, 0.5, 0.25, 0].map((f) => ({
+      label: `${Math.round(ceilPct * f)}%`,
+      y: maxY - f * (maxY - minY),
+    }));
+
+    return { coords, linePath, areaPath, yTicks, minX, maxX, minY, maxY };
+  }, [benchmark.scaling, hasOverheadData]);
 
   return (
     <section className="results-screen" aria-label="Analytics Dashboard and Results">
@@ -965,6 +1069,14 @@ export const ResultsView: React.FC = () => {
             <span aria-hidden="true">&#128424;</span>
             <span>Print PDF</span>
           </button>
+          <button
+            type="button"
+            className="export-btn-preview"
+            onClick={() => setPdfPreviewOpen(true)}
+          >
+            <span aria-hidden="true">&#128065;</span>
+            <span>Preview PDF Report</span>
+          </button>
         </div>
 
         <aside className="neon-border-card flow-violet results-conclusion-card">
@@ -992,6 +1104,161 @@ export const ResultsView: React.FC = () => {
           </p>
         </aside>
       </div>
+
+      {/* Overhead Breakdown Panel */}
+      <article className="neon-border-card flow-cyan results-overhead-panel" aria-label="Overhead Breakdown">
+        <div className="overhead-panel-head">
+          <div className="chart-card-head">
+            <span className="chart-head-icon chart-head-icon--cyan">&#9881;</span>
+            <h2>Overhead Breakdown</h2>
+          </div>
+          {hasOverheadData && (
+            <div className="overhead-legend" aria-label="Capacity partition legend">
+              <span><i className="ov-swatch ov-swatch--compute" /> Useful Compute</span>
+              <span><i className="ov-swatch ov-swatch--idle" /> Idle / Imbalance</span>
+              <span><i className="ov-swatch ov-swatch--msg" /> Messaging + Scheduling</span>
+            </div>
+          )}
+        </div>
+
+        {hasOverheadData && overheadCurveChart ? (
+          <>
+            <div className="overhead-panel-grid">
+              {/* 1. Stacked Bar per Algorithm at Max Workers */}
+              <div className="overhead-bars-card">
+                <h3>Core Capacity at {benchmark.workersUsed} Workers (100% = Makespan &times; Workers)</h3>
+                <div className="overhead-stacked-list">
+                  {benchmark.algorithms.map((algo) => {
+                    const computePct = algo.usefulComputePct ?? 0;
+                    const idlePct = algo.idleImbalancePct ?? 0;
+                    const msgPct = algo.messagingSchedulingPct ?? 0;
+                    return (
+                      <div key={algo.id} className="overhead-bar-row">
+                        <span className="overhead-bar-name">{algo.name}</span>
+                        <div
+                          className="overhead-bar-track"
+                          title={`${algo.name}: Compute ${computePct.toFixed(1)}% · Idle/Imbalance ${idlePct.toFixed(1)}% · Messaging+Scheduling ${msgPct.toFixed(1)}%`}
+                        >
+                          <div
+                            className="overhead-seg overhead-seg--compute"
+                            style={{ width: `${computePct}%` }}
+                          />
+                          <div
+                            className="overhead-seg overhead-seg--idle"
+                            style={{ width: `${idlePct}%` }}
+                          />
+                          <div
+                            className="overhead-seg overhead-seg--msg"
+                            style={{ width: `${msgPct}%` }}
+                          />
+                        </div>
+                        <span className="overhead-bar-values">
+                          <strong>{computePct.toFixed(1)}%</strong> / {idlePct.toFixed(1)}% / {msgPct.toFixed(1)}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Overhead Share vs Worker Count Line Chart */}
+              <div className="overhead-curve-card">
+                <h3>Overhead Share vs. Worker Count</h3>
+                <svg className="results-chart-svg overhead-curve-svg" viewBox="0 0 260 132" aria-label="Overhead Share vs Worker Count Chart">
+                  <defs>
+                    <linearGradient id="overheadAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#fb923c" stopOpacity="0.32" />
+                      <stop offset="100%" stopColor="#fb923c" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  {overheadCurveChart.yTicks.map((t, idx) => (
+                    <g key={idx}>
+                      <line
+                        x1={overheadCurveChart.minX}
+                        y1={t.y}
+                        x2={overheadCurveChart.maxX}
+                        y2={t.y}
+                        stroke="rgba(148,163,184,0.14)"
+                        strokeWidth="1"
+                      />
+                      <text x={overheadCurveChart.minX - 5} y={t.y + 3} textAnchor="end" fill="#94a3b8" fontSize="8">
+                        {t.label}
+                      </text>
+                    </g>
+                  ))}
+                  <line
+                    x1={overheadCurveChart.minX}
+                    y1="14"
+                    x2={overheadCurveChart.minX}
+                    y2={overheadCurveChart.maxY}
+                    stroke="rgba(148,163,184,0.3)"
+                  />
+                  <line
+                    x1={overheadCurveChart.minX}
+                    y1={overheadCurveChart.maxY}
+                    x2={overheadCurveChart.maxX}
+                    y2={overheadCurveChart.maxY}
+                    stroke="rgba(148,163,184,0.3)"
+                  />
+                  {overheadCurveChart.coords.map((c) => (
+                    <text key={c.workers} x={c.x} y="116" textAnchor="middle" fill="#94a3b8" fontSize="8">
+                      {c.workers}
+                    </text>
+                  ))}
+                  <text x="139" y="128" textAnchor="middle" fill="#cbd5e1" fontSize="8.5">
+                    Workers
+                  </text>
+                  {overheadCurveChart.areaPath && (
+                    <path d={overheadCurveChart.areaPath} fill="url(#overheadAreaGrad)" />
+                  )}
+                  <path
+                    d={overheadCurveChart.linePath}
+                    fill="none"
+                    stroke="#fb923c"
+                    strokeWidth="2.4"
+                    style={{ filter: 'drop-shadow(0 0 6px rgba(251, 146, 60, 0.7))' }}
+                  />
+                  {overheadCurveChart.coords.map((c, idx) => (
+                    <g key={c.workers}>
+                      <circle
+                        cx={c.x}
+                        cy={c.y}
+                        r="3.4"
+                        fill="#fed7aa"
+                        stroke="#ea580c"
+                        strokeWidth="1.1"
+                      >
+                        <title>{`${c.workers} ${c.workers === 1 ? 'worker' : 'workers'} · Overhead Share: ${c.pct.toFixed(1)}%`}</title>
+                      </circle>
+                      {(idx === 0 || idx === overheadCurveChart.coords.length - 1) && (
+                        <text
+                          x={c.x}
+                          y={Math.max(12, c.y - 7)}
+                          textAnchor="middle"
+                          fill="#fdba74"
+                          fontSize="7.8"
+                          fontWeight="700"
+                        >
+                          {c.pct.toFixed(1)}%
+                        </text>
+                      )}
+                    </g>
+                  ))}
+                </svg>
+              </div>
+            </div>
+
+            {/* 3. Generated 1-Sentence Insight */}
+            {overheadInsight && <p className="overhead-insight-text">{overheadInsight}</p>}
+          </>
+        ) : (
+          <div className="chart-empty-placeholder overhead-empty">
+            {isRunning
+              ? 'Measuring per-worker compute, idle/imbalance, and messaging+scheduling overhead...'
+              : 'No benchmark run yet — run Benchmark to inspect per-algorithm compute, idle/imbalance, and messaging+scheduling overhead breakdown.'}
+          </div>
+        )}
+      </article>
 
       {/* Parallel Computing Insights Modal */}
       {insightsOpen && (
@@ -1064,6 +1331,63 @@ export const ResultsView: React.FC = () => {
                 </ul>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Publication-Grade Print Report (active in @media print) */}
+      <PrintReport
+        profile={profile}
+        systemInfo={systemInfo}
+        maxWorkers={maxWorkers}
+        benchmark={benchmark}
+        arena={arena}
+        runs={runs}
+      />
+
+      {/* Interactive On-Screen PDF Preview Modal */}
+      {pdfPreviewOpen && (
+        <div
+          className="pdf-preview-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="PDF Report Preview"
+          onClick={() => setPdfPreviewOpen(false)}
+        >
+          <div className="pdf-preview-toolbar" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-preview-toolbar-title">
+              <strong>PDF Benchmark Dossier Preview</strong>
+              <span>A4 Portrait &middot; Enable &ldquo;Background graphics&rdquo; in browser print dialog for full color</span>
+            </div>
+            <div className="pdf-preview-actions">
+              <button
+                type="button"
+                className="pdf-preview-print-btn"
+                onClick={() => window.print()}
+              >
+                <span aria-hidden="true">&#128424;</span>
+                <span>Print / Save as PDF</span>
+              </button>
+              <button
+                type="button"
+                className="pdf-preview-close-btn"
+                onClick={() => setPdfPreviewOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          <div className="pdf-preview-scroll" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-preview-sheet">
+              <PrintReport
+                profile={profile}
+                systemInfo={systemInfo}
+                maxWorkers={maxWorkers}
+                benchmark={benchmark}
+                arena={arena}
+                runs={runs}
+              />
+            </div>
           </div>
         </div>
       )}

@@ -170,6 +170,7 @@ export interface ScalingPoint {
   iqrMs: number;
   speedup: number;
   efficiency: number;
+  overheadShare?: number;
 }
 
 export interface AlgorithmBenchmarkPoint {
@@ -180,6 +181,12 @@ export interface AlgorithmBenchmarkPoint {
   speedup: number;
   efficiency: number;
   checksum: number;
+  usefulComputePct?: number;
+  idleImbalancePct?: number;
+  messagingSchedulingPct?: number;
+  avgDispatchLatencyMs?: number;
+  avgReturnLatencyMs?: number;
+  schedulerDecisionMs?: number;
 }
 
 export interface BenchmarkState {

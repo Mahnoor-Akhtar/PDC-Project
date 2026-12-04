@@ -3,7 +3,12 @@
  * Each function includes its mathematical formula for CS-424 viva clarity.
  */
 
-import type { ExecutionSegment } from './types';
+import type {
+  AlgorithmBenchmarkPoint,
+  ExecutionSegment,
+  RunResult,
+  ScalingPoint,
+} from './types';
 
 /**
  * Makespan = max(segment.endMs) across all executed segments (wall-clock completion time).
@@ -103,6 +108,105 @@ export function computeOverheadShare(
   const capacity = makespanMs * n;
   const totalBusy = perWorkerBusyMs.reduce((a, b) => a + b, 0);
   return Math.max(0, Math.min(1, (capacity - totalBusy) / capacity));
+}
+
+export interface RunOverheadBreakdown {
+  usefulComputePct: number;
+  idleImbalancePct: number;
+  messagingSchedulingPct: number;
+  overheadShare: number;
+}
+
+/**
+ * Partitions total core-time capacity (makespan * workers) into 3 percentages summing to 100%:
+ * 1) Useful compute % (sum of per-worker busy time)
+ * 2) Messaging + scheduling overhead % (dispatch/return latency * messages + scheduler decision time)
+ * 3) Idle / imbalance % (remaining unutilized capacity)
+ */
+export function computeRunOverheadBreakdown(result: RunResult): RunOverheadBreakdown {
+  const workers = Math.max(1, result.workers || result.perWorkerBusyMs.length || 1);
+  const capacity = Math.max(0.1, result.makespanMs * workers);
+  const totalBusy = result.perWorkerBusyMs.reduce((acc, b) => acc + Math.max(0, b), 0);
+  const clampedBusy = Math.min(capacity, Math.max(0, totalBusy));
+  const remaining = Math.max(0, capacity - clampedBusy);
+
+  const rawMsgSched = Math.max(
+    0,
+    result.messageCount * (result.avgDispatchLatencyMs + result.avgReturnLatencyMs) +
+      result.schedulerDecisionMs
+  );
+  const clampedMsgSched = Math.min(remaining, rawMsgSched);
+  const idleImbalance = Math.max(0, remaining - clampedMsgSched);
+
+  const usefulComputePct = (clampedBusy / capacity) * 100;
+  const messagingSchedulingPct = (clampedMsgSched / capacity) * 100;
+  const idleImbalancePct = Math.max(0, 100 - usefulComputePct - messagingSchedulingPct);
+
+  return {
+    usefulComputePct,
+    idleImbalancePct: Number.isFinite(idleImbalancePct) ? idleImbalancePct : (idleImbalance / capacity) * 100,
+    messagingSchedulingPct,
+    overheadShare: remaining / capacity,
+  };
+}
+
+/**
+ * Returns the RunResult whose makespanMs is closest to the target medianMs.
+ */
+export function pickClosestToMedianRun(
+  runs: RunResult[],
+  medianMs: number
+): RunResult | undefined {
+  if (runs.length === 0) return undefined;
+  let best = runs[0];
+  let bestDiff = Math.abs(runs[0].makespanMs - medianMs);
+  for (let i = 1; i < runs.length; i++) {
+    const diff = Math.abs(runs[i].makespanMs - medianMs);
+    if (diff < bestDiff) {
+      best = runs[i];
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
+/**
+ * Generates a single data-driven insight sentence summarizing overhead growth across worker counts
+ * and peak useful compute efficiency among the benchmarked schedulers.
+ */
+export function buildOverheadInsight(
+  scaling: ScalingPoint[],
+  algorithms: AlgorithmBenchmarkPoint[]
+): string | null {
+  if (scaling.length === 0 || algorithms.length === 0) return null;
+  if (
+    scaling.some((s) => typeof s.overheadShare !== 'number') ||
+    algorithms.some((a) => typeof a.usefulComputePct !== 'number')
+  ) {
+    return null;
+  }
+
+  const orderedScaling = [...scaling].sort((a, b) => a.workers - b.workers);
+  const first = orderedScaling[0];
+  const last = orderedScaling[orderedScaling.length - 1];
+  const topCompute = [...algorithms].sort(
+    (a, b) => (b.usefulComputePct ?? 0) - (a.usefulComputePct ?? 0)
+  )[0];
+
+  const startPct = ((first.overheadShare ?? 0) * 100).toFixed(1);
+  const endPct = ((last.overheadShare ?? 0) * 100).toFixed(1);
+  const topPct = (topCompute.usefulComputePct ?? 0).toFixed(1);
+
+  if (orderedScaling.length === 1) {
+    return `Measured overhead share is ${endPct}% at ${last.workers} ${
+      last.workers === 1 ? 'worker' : 'workers'
+    }, with ${topCompute.name} sustaining ${topPct}% useful compute.`;
+  }
+
+  const verb = (last.overheadShare ?? 0) >= (first.overheadShare ?? 0) ? 'grows' : 'shifts';
+  return `Overhead share ${verb} from ${startPct}% at ${first.workers} ${
+    first.workers === 1 ? 'worker' : 'workers'
+  } to ${endPct}% at ${last.workers} workers, while ${topCompute.name} sustains ${topPct}% useful compute.`;
 }
 
 /**
