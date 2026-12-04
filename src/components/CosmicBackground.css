@@ -1,0 +1,197 @@
+.cosmic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse 85% 65% at 50% 38%, #09153a 0%, #04091c 56%, #01030c 100%);
+}
+
+.cosmic-nebula {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(55px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.cosmic-nebula--band {
+  width: 120vw;
+  height: 22vw;
+  left: -10vw;
+  top: 12vh;
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.22) 0%,
+    rgba(56, 189, 248, 0.24) 45%,
+    rgba(217, 70, 239, 0.2) 80%,
+    transparent 100%
+  );
+  transform: rotate(-16deg);
+}
+
+.cosmic-nebula--left {
+  width: 44vw;
+  height: 30vw;
+  left: -12vw;
+  top: -6vw;
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.34) 0%, rgba(59, 130, 246, 0.14) 50%, transparent 75%);
+  transform: rotate(-18deg);
+}
+
+.cosmic-nebula--right {
+  width: 42vw;
+  height: 26vw;
+  right: -10vw;
+  top: 4vh;
+  background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.36) 0%, rgba(99, 102, 241, 0.16) 50%, transparent 75%);
+  transform: rotate(-22deg);
+}
+
+.cosmic-nebula--center {
+  width: 44vw;
+  height: 30vh;
+  left: 28vw;
+  top: 28vh;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.15) 0%, rgba(168, 85, 247, 0.12) 48%, transparent 76%);
+}
+
+.cosmic-stars {
+  position: absolute;
+  inset: 0;
+}
+
+.cosmic-star {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.7);
+  animation-name: starTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.cosmic-star--cross {
+  box-shadow:
+    0 0 6px rgba(255, 255, 255, 0.9),
+    0 0 12px rgba(56, 246, 255, 0.65);
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.2);
+  }
+}
+
+.cosmic-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30vh;
+  min-height: 180px;
+  max-height: 310px;
+}
+
+.cosmic-horizon-glow {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  right: 0;
+  height: 32px;
+  background: radial-gradient(ellipse 68% 100% at 50% 50%, rgba(56, 246, 255, 0.26) 0%, rgba(168, 85, 247, 0.18) 45%, transparent 80%);
+}
+
+.cosmic-grid-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cosmic-floor-center-bloom {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 420px;
+  height: 96px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at bottom, rgba(0, 229, 255, 0.34) 0%, rgba(59, 130, 246, 0.14) 50%, transparent 78%);
+  filter: blur(12px);
+}
+
+.corner-crystals {
+  position: absolute;
+  bottom: -4px;
+  width: clamp(145px, 17.5vw, 258px);
+  height: auto;
+  z-index: 2;
+  opacity: 0.98;
+  filter:
+    drop-shadow(0 0 18px rgba(56, 246, 255, 0.52))
+    drop-shadow(0 0 36px rgba(168, 85, 247, 0.45));
+  animation: crystalAmbientGlow 4.2s ease-in-out infinite;
+}
+
+.corner-crystals--left {
+  left: -6px;
+}
+
+.corner-crystals--right {
+  right: -6px;
+}
+
+.corner-crystals-top {
+  position: absolute;
+  top: 72px;
+  width: clamp(108px, 12.8vw, 184px);
+  height: auto;
+  z-index: 2;
+  opacity: 0.95;
+  filter:
+    drop-shadow(0 0 16px rgba(56, 246, 255, 0.48))
+    drop-shadow(0 0 32px rgba(217, 70, 239, 0.42));
+  animation: crystalAmbientGlow 4.2s ease-in-out infinite 1.2s;
+}
+
+@keyframes crystalAmbientGlow {
+  0%,
+  100% {
+    filter:
+      drop-shadow(0 0 15px rgba(56, 246, 255, 0.46))
+      drop-shadow(0 0 30px rgba(168, 85, 247, 0.38));
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 24px rgba(56, 246, 255, 0.78))
+      drop-shadow(0 0 46px rgba(217, 70, 239, 0.62));
+  }
+}
+
+.corner-crystals-top--left {
+  left: -8px;
+}
+
+.corner-crystals-top--right {
+  right: -8px;
+}
+
+@media (max-width: 768px) {
+  .corner-crystals {
+    width: 108px;
+    opacity: 0.58;
+  }
+
+  .corner-crystals-top {
+    display: none;
+  }
+
+  .cosmic-floor {
+    height: 22vh;
+    min-height: 135px;
+  }
+}

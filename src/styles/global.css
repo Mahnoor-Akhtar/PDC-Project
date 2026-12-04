@@ -1,0 +1,233 @@
+@import './tokens.css';
+
+@property --neon-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes neonFlowOrbit {
+  from {
+    --neon-angle: 0deg;
+  }
+  to {
+    --neon-angle: 360deg;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font-body);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+body {
+  background: radial-gradient(circle at 50% 42%, #081233 0%, #04081a 52%, #01030d 100%);
+  overflow-x: hidden;
+  line-height: 1.4;
+}
+
+button,
+input,
+select,
+textarea,
+table,
+th,
+td {
+  font-family: var(--font-body);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 2px;
+}
+
+/* Crisp Crystalline Panel + Continuous Flowing Neon Border */
+.neon-border-card,
+.neon-flow-box {
+  position: relative;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.045) 0%, transparent 38%, rgba(56, 246, 255, 0.025) 75%, rgba(217, 70, 239, 0.04) 100%),
+    linear-gradient(180deg, rgba(8, 15, 38, 0.88) 0%, rgba(5, 10, 26, 0.92) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: var(--radius-card);
+  box-shadow:
+    var(--shadow-card),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(56, 246, 255, 0.08);
+  transition: transform 0.25s var(--ease-smooth), box-shadow 0.28s ease;
+}
+
+.neon-border-card::before,
+.neon-flow-box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--neon-angle, 0deg),
+    var(--flow-c1, rgba(56, 246, 255, 0.36)) 0deg,
+    var(--flow-c2, rgba(168, 85, 247, 0.34)) 175deg,
+    var(--flow-c1, rgba(56, 246, 255, 0.4)) 245deg,
+    var(--flow-trail, rgba(56, 246, 255, 0.85)) 312deg,
+    #ffffff 342deg,
+    var(--flow-head, #38f6ff) 354deg,
+    var(--flow-c1, rgba(56, 246, 255, 0.36)) 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: neonFlowOrbit var(--flow-speed, 5.4s) linear infinite;
+  transition: filter 0.28s ease, opacity 0.28s ease;
+}
+
+.neon-border-card:hover::before,
+.neon-flow-box:hover::before {
+  filter: brightness(1.28) drop-shadow(0 0 6px var(--flow-head, #38f6ff));
+}
+
+/* Theme Color Variants for Flowing Neon Borders */
+.flow-cyan {
+  --flow-c1: rgba(56, 246, 255, 0.38);
+  --flow-c2: rgba(59, 130, 246, 0.3);
+  --flow-trail: rgba(56, 246, 255, 0.9);
+  --flow-head: #38f6ff;
+}
+
+.flow-magenta {
+  --flow-c1: rgba(244, 63, 255, 0.38);
+  --flow-c2: rgba(168, 85, 247, 0.3);
+  --flow-trail: rgba(244, 63, 255, 0.9);
+  --flow-head: #f43fff;
+}
+
+.flow-violet {
+  --flow-c1: rgba(168, 85, 247, 0.42);
+  --flow-c2: rgba(56, 246, 255, 0.3);
+  --flow-trail: rgba(192, 132, 252, 0.92);
+  --flow-head: #c084fc;
+}
+
+.flow-lime {
+  --flow-c1: rgba(132, 255, 46, 0.38);
+  --flow-c2: rgba(34, 211, 238, 0.26);
+  --flow-trail: rgba(132, 255, 46, 0.9);
+  --flow-head: #84ff2e;
+}
+
+.flow-amber {
+  --flow-c1: rgba(251, 191, 36, 0.4);
+  --flow-c2: rgba(249, 115, 22, 0.28);
+  --flow-trail: rgba(250, 204, 21, 0.92);
+  --flow-head: #fde047;
+}
+
+/* Entrance & Kinetic Keyframes */
+@keyframes fadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes chevronPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

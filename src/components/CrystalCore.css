@@ -1,0 +1,179 @@
+.crystal-stage {
+  position: relative;
+  width: 100%;
+  max-width: min(490px, 34vw);
+  height: clamp(210px, 41vh, 385px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.crystal-aura-outer {
+  position: absolute;
+  width: 82%;
+  height: 88%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 56%,
+    rgba(56, 246, 255, 0.36) 0%,
+    rgba(139, 92, 246, 0.25) 45%,
+    transparent 74%
+  );
+  filter: blur(28px);
+  animation: pulseGlow 4.6s ease-in-out infinite;
+}
+
+.crystal-aura-inner {
+  position: absolute;
+  bottom: 10%;
+  width: 56%;
+  height: 32%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(56, 246, 255, 0.45) 36%,
+    rgba(217, 70, 239, 0.28) 68%,
+    transparent 88%
+  );
+  filter: blur(18px);
+}
+
+.crystal-svg {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  max-width: 455px;
+  max-height: clamp(190px, 39vh, 360px);
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px rgba(56, 246, 255, 0.4));
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.crystal-pedestal {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, 88%);
+  height: 24%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pedestal-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.pedestal-ring--outer {
+  width: 96%;
+  height: 94%;
+  border: 1.5px solid rgba(56, 246, 255, 0.7);
+  box-shadow:
+    0 0 20px rgba(56, 246, 255, 0.35),
+    inset 0 0 18px rgba(168, 85, 247, 0.32);
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.14) 0%, transparent 72%);
+}
+
+.pedestal-ring--mid {
+  width: 74%;
+  height: 70%;
+  border: 1.5px solid rgba(192, 132, 252, 0.85);
+  box-shadow:
+    0 0 18px rgba(192, 132, 252, 0.45),
+    inset 0 0 14px rgba(56, 246, 255, 0.35);
+}
+
+.pedestal-disc {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  width: 58%;
+  height: 50%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(16, 28, 68, 0.92) 0%, rgba(7, 13, 34, 0.98) 100%);
+  border: 1.5px solid rgba(56, 246, 255, 0.85);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(56, 246, 255, 0.4);
+}
+
+.pedestal-core-flare {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  width: 38%;
+  height: 32%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(56, 246, 255, 0.8) 45%,
+    rgba(192, 132, 252, 0.35) 75%,
+    transparent 100%
+  );
+  filter: blur(4px);
+}
+
+.floating-shard {
+  animation: shardBob 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.floating-shard--1 {
+  animation-delay: 0s;
+}
+.floating-shard--2 {
+  animation-delay: 0.9s;
+}
+.floating-shard--3 {
+  animation-delay: 1.5s;
+}
+.floating-shard--4 {
+  animation-delay: 2.1s;
+}
+.floating-shard--5 {
+  animation-delay: 0.5s;
+}
+
+@keyframes shardBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(3deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .crystal-stage {
+    max-width: 290px;
+    height: clamp(145px, 24vh, 220px);
+  }
+
+  .crystal-svg {
+    max-height: clamp(135px, 23vh, 205px);
+  }
+}
+
+@media (max-width: 640px) {
+  .crystal-stage {
+    max-width: 240px;
+    height: clamp(130px, 20vh, 175px);
+  }
+
+  .crystal-svg {
+    max-height: clamp(120px, 19vh, 165px);
+  }
+}

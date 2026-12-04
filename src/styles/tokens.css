@@ -1,0 +1,48 @@
+:root {
+  /* Core Backgrounds */
+  --bg-void: #01030e;
+  --bg-deep: #040819;
+  --bg-nebula-navy: #08102b;
+
+  /* Crisp Crystalline Glass Surfaces */
+  --glass-bg: rgba(6, 11, 30, 0.82);
+  --glass-bg-strong: rgba(5, 10, 26, 0.9);
+  --subcard-bg: rgba(9, 17, 44, 0.78);
+  --subcard-bg-hover: rgba(14, 26, 62, 0.9);
+
+  /* Neon Accents */
+  --cyan-bright: #38f6ff;
+  --cyan: #22d3ee;
+  --cyan-deep: #06b6d4;
+  --blue-electric: #3b82f6;
+  --purple-bright: #c084fc;
+  --purple: #a855f7;
+  --magenta: #f43fff;
+  --lime: #84ff2e;
+  --amber: #fbbf24;
+
+  /* Text Colors */
+  --text-primary: #ffffff;
+  --text-secondary: #e6eefb;
+  --text-muted: #a3b3ce;
+  --text-dim: #7f91af;
+
+  /* Global Unified Typography — Playfair Display */
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'Playfair Display', Georgia, 'Times New Roman', serif;
+
+  /* Radii */
+  --radius-pill: 9999px;
+  --radius-card: 16px;
+  --radius-subcard: 12px;
+  --radius-icon: 11px;
+
+  /* Controlled Crisp Shadows */
+  --glow-cyan: 0 0 18px rgba(56, 246, 255, 0.24);
+  --glow-purple: 0 0 20px rgba(168, 85, 247, 0.22);
+  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.65);
+
+  /* Transitions */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
